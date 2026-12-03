@@ -346,7 +346,16 @@ jobs:
           else
             nohup litellm --model "${{ inputs.model }}" --port 4000 > litellm.log 2>&1 &
           fi
-          for i in {1..15}; do curl -s http://localhost:4000/health > /dev/null && break; sleep 1; done
+          ready=0
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:4000/health >/dev/null; then ready=1; break; fi
+            sleep 2
+          done
+          if [ "$ready" != 1 ]; then
+            echo "::error::LiteLLM proxy did not become healthy"
+            tail -n 40 litellm.log || true
+            exit 1
+          fi
 
       - name: Emulator + agent
         uses: reactivecircus/android-emulator-runner@v2
@@ -365,7 +374,7 @@ jobs:
           APP_ID: ${{ inputs.app_id }}
           BRIEF: ${{ inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md' && 'briefs/reproduce.md' || inputs.brief }}
           MODEL: ${{ inputs.model }}
-          LLM_BASE_URL: ${{ inputs.llm_base_url }}
+          LLM_BASE_URL: ${{ inputs.llm_base_url || (startsWith(inputs.model, 'gemini/') || startsWith(inputs.model, 'deepseek/') || startsWith(inputs.model, 'openrouter/')) && 'http://127.0.0.1:4000' || '' }}
           LLM_API_KEY: ${{ (inputs.replay_traces == '' || inputs.repair != '') && secrets.LLM_API_KEY || '' }}
           BLOCK_HOSTS: ${{ inputs.block_hosts }}
           RECORD_VIDEO: ${{ inputs.record_video }}
@@ -478,6 +487,30 @@ jobs:
           GH_TOKEN: ${{ secrets.SOURCE_REPO_TOKEN || github.token }}
         run: bash scripts/bug_report.sh
 
+      - name: Start LiteLLM Proxy (if Gemini/DeepSeek/OpenRouter)
+        if: startsWith(inputs.model, 'gemini/') || startsWith(inputs.model, 'deepseek/') || startsWith(inputs.model, 'openrouter/')
+        env:
+          GEMINI_API_KEY: ${{ secrets.LLM_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.LLM_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: |
+          python3 -m pip install -q --break-system-packages 'litellm[proxy]'
+          if [[ "${{ inputs.model }}" == gemini/gemini-4-* ]]; then
+            nohup litellm --model "${{ inputs.model }}" --reasoning_effort medium --port 4000 > litellm.log 2>&1 &
+          else
+            nohup litellm --model "${{ inputs.model }}" --port 4000 > litellm.log 2>&1 &
+          fi
+          ready=0
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:4000/health >/dev/null; then ready=1; break; fi
+            sleep 2
+          done
+          if [ "$ready" != 1 ]; then
+            echo "::error::LiteLLM proxy did not become healthy"
+            tail -n 40 litellm.log || true
+            exit 1
+          fi
+
       - name: Agent
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -493,7 +526,7 @@ jobs:
           APP_ID: ${{ inputs.app_id }}
           BRIEF: ${{ inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md' && 'briefs/reproduce.md' || inputs.brief }}
           MODEL: ${{ inputs.model }}
-          LLM_BASE_URL: ${{ inputs.llm_base_url }}
+          LLM_BASE_URL: ${{ inputs.llm_base_url || (startsWith(inputs.model, 'gemini/') || startsWith(inputs.model, 'deepseek/') || startsWith(inputs.model, 'openrouter/')) && 'http://127.0.0.1:4000' || '' }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           BLOCK_HOSTS: ${{ inputs.block_hosts }}
           RECORD_VIDEO: ${{ inputs.record_video }}
