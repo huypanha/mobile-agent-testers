@@ -57,8 +57,19 @@ on:
         description: "Bug to reproduce instead of exploring: an issue (owner/repo#123 or its URL) or the steps as text. Agents follow it: read it first"
         default: ""
       model:
-        description: "Model: sonnet, opus, haiku (cheapest) or a full Claude id. With llm_base_url, the provider's model name"
-        default: sonnet
+        description: "Select AI Model (default: gemini/gemini-4-hydrogen)"
+        type: choice
+        default: "gemini/gemini-4-hydrogen"
+        options:
+          - gemini/gemini-4-hydrogen
+          - gemini/gemini-4-neon
+          - gemini/gemini-3.8-flash
+          - deepseek/deepseek-chat
+          - deepseek/deepseek-reasoner
+          - openrouter/deepseek/deepseek-vl2
+          - openrouter/z-ai/glm-5.3
+          - sonnet
+          - haiku
       llm_base_url:
         description: "Optional: any Anthropic-compatible API instead of Claude (OpenRouter, DeepSeek, Kimi, GLM...), key in the LLM_API_KEY secret. Quality depends on how well the model reads screenshots and reasons: docs/cheaper-models.md"
         default: ""
@@ -321,6 +332,21 @@ jobs:
           sudo groupadd -f noinet && sudo usermod -aG noinet "$USER"
           sudo iptables -I OUTPUT -m owner --gid-owner noinet ! -o lo -j REJECT
           sudo ip6tables -I OUTPUT -m owner --gid-owner noinet ! -o lo -j REJECT
+
+      - name: Start LiteLLM Proxy (if Gemini/DeepSeek/OpenRouter)
+        if: startsWith(inputs.model, 'gemini/') || startsWith(inputs.model, 'deepseek/') || startsWith(inputs.model, 'openrouter/')
+        env:
+          GEMINI_API_KEY: ${{ secrets.LLM_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.LLM_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: |
+          python3 -m pip install -q --break-system-packages 'litellm[proxy]'
+          if [[ "${{ inputs.model }}" == gemini/gemini-4-* ]]; then
+            nohup litellm --model "${{ inputs.model }}" --reasoning_effort medium --port 4000 > litellm.log 2>&1 &
+          else
+            nohup litellm --model "${{ inputs.model }}" --port 4000 > litellm.log 2>&1 &
+          fi
+          for i in {1..15}; do curl -s http://localhost:4000/health > /dev/null && break; sleep 1; done
 
       - name: Emulator + agent
         uses: reactivecircus/android-emulator-runner@v2
