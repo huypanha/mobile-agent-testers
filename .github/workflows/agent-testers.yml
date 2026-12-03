@@ -64,10 +64,9 @@ on:
           - gemini/gemini-4-hydrogen
           - gemini/gemini-4-neon
           - gemini/gemini-3.8-flash
-          - deepseek/deepseek-chat
-          - deepseek/deepseek-reasoner
+          - deepseek/deepseek-flash
           - openrouter/deepseek/deepseek-vl2
-          - openrouter/z-ai/glm-5.3
+          - openrouter/z-ai/glm-5.3-flash
           - sonnet
           - haiku
       llm_base_url:
