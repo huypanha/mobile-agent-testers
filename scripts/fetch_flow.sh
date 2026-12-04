@@ -1,10 +1,29 @@
 #!/usr/bin/env bash
 # Installs one project's tester flow into the workspace.
-# Source, first match wins: FLOW_URL zip, FLOW_RELEASE asset agent-test.zip, or projects/$PROJECT.
+# FLOW is an https zip, release:<tag>, release:<tag>@owner/repo, or project:<folder>.
+# The same values can still arrive as FLOW_URL, FLOW_RELEASE, FLOW_REPO, and PROJECT.
 # Copies personas.json, flow.md, and project.json. Runs nothing from the archive.
 set -euo pipefail
 ROOT=${GITHUB_WORKSPACE:-$PWD}
 cd "$ROOT"
+
+if [ -n "${FLOW:-}" ]; then
+  case "$FLOW" in
+    https://*|http://*) FLOW_URL=$FLOW ;;
+    release:*)
+      rest=${FLOW#release:}
+      case "$rest" in
+        *@*)
+          FLOW_RELEASE=${rest%%@*}
+          FLOW_REPO=${rest#*@}
+          ;;
+        *) FLOW_RELEASE=$rest ;;
+      esac
+      ;;
+    project:*) PROJECT=${FLOW#project:} ;;
+    *) echo "::error::flow must be an https zip, release:<tag>, release:<tag>@owner/repo, or project:<name>"; exit 1 ;;
+  esac
+fi
 
 if [ -z "${FLOW_URL:-}" ] && [ -z "${FLOW_RELEASE:-}" ] && [ -z "${PROJECT:-}" ]; then
   exit 0

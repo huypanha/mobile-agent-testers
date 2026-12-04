@@ -61,16 +61,16 @@ Before each replay of a trace that starts with `launchApp` and `clearState`, the
 
 ## Ask the agent to repair a step
 
-When the app changed and a kept trace no longer replays as recorded, the agent can propose a new action for the step where it stopped. This uses your model credit:
+When the app changed and a kept trace no longer replays as recorded, the agent can propose a new action for the step where it stopped. This uses your model credit. Set the repository variable `REPAIR` to the number of proposals, for example `3`, before the run:
 
 ```bash
 gh workflow run agent-testers.yml -f android_personas=malik -f ios_personas=none \
-  -f replay_traces=traces/demo-app -f replay_times=3 -f repair=3
+  -f replay_traces=traces/demo-app -f replay_times=3
 ```
 
 For each trace that did not replay as recorded, [scripts/repair.py](../scripts/repair.py) replays it once more so that the phone shows the screen where it stops, takes a screenshot, and gives the agent the prompt of [briefs/repair.md](../briefs/repair.md): the steps of the trace without their checks, the type and the step of the stop, and the screen. The agent answers with one step id and one action, or with no action when one action is not enough. `ecr repair` replays the trace with it and accepts it only if the replay then gives what the trace recorded; otherwise the reason goes into the next prompt, at most `repair` times (3 at most). An accepted trace is replayed 3 more times, and its checks are compared with the ones before. A check that fails is never repaired: it is a regression or an intended change, and a person decides.
 
-The run page gets one line per attempt: where the trace stopped, the step and the kind of the proposed action, accepted or the reason of the refusal, the 3 replays after, and the cost of the agent. The proposals hold texts of the app, so they join the encrypted results (`repairs-private.json`); add `, public` (`-f repair="3, public"`) to print them too, for an open-source app only. A typed text is never printed.
+The run page gets one line per attempt: where the trace stopped, the step and the kind of the proposed action, accepted or the reason of the refusal, the 3 replays after, and the cost of the agent. The proposals hold texts of the app, so they join the encrypted results (`repairs-private.json`). Set the repository variable `REPAIR` to `3`, or `3, public` to print the proposals, for an open-source app only. A typed text is never printed.
 
 After an exploration, when the repository keeps traces for that persona and app (`traces/<app>/<persona>/`), the run page also says, for each of them, whether the agent reached the screen its last checks name ([scripts/goal_check.py](../scripts/goal_check.py)), with no text of the app.
 

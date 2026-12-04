@@ -53,17 +53,8 @@ on:
       brief:
         description: Agent brief file. A project flow replaces this with flow.md unless you set another file.
         default: AGENT_BRIEF.md
-      project:
-        description: Folder under projects/ (flow.md + personas.json). Example mbseller. Empty keeps the built-in personas.
-        default: ""
-      flow_url:
-        description: https link to a zip of an app's agent-test folder (flow.md + personas.json). Wins over project.
-        default: ""
-      flow_release:
-        description: Release tag in this repo whose asset agent-test.zip is the project flow. Wins over project.
-        default: ""
-      flow_repo:
-        description: owner/name for flow_release. Empty means this repo.
+      flow:
+        description: "Project flow: an https zip, release:<tag>, release:<tag>@owner/repo, or project:<folder>. Empty keeps the built-in personas."
         default: ""
       bug_report:
         description: "Bug to reproduce instead of exploring: an issue (owner/repo#123 or its URL) or the steps as text. Agents follow it: read it first"
@@ -104,12 +95,9 @@ on:
         description: "Experimental, Android: no agent. Replays the traces kept in this folder (<folder>/<persona>/*.trace.json) on each persona's phone, with no model (docs/replay.md)"
         default: ""
       replay_times:
-        description: "With replay_traces: replays of each trace, the last one with the network of the tools closed"
+        description: "With replay_traces: replays of each trace, the last one with the network of the tools closed. Repair proposals use the REPAIR repository variable."
         type: number
         default: 20
-      repair:
-        description: "With replay_traces, uses your model credit: when a trace does not replay as recorded, at most this many proposals of the agent for the step, each checked by ecr repair (docs/replay.md). Add ', public' to print the proposals (open-source apps only)"
-        default: ""
 
 permissions:
   contents: read
@@ -124,7 +112,7 @@ jobs:
       ios: ${{ steps.m.outputs.ios }}
       web: ${{ steps.m.outputs.web }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check setup
         run: |
           test -s results_public.pem || { echo "::error::results_public.pem is missing: run ./setup.sh first"; exit 1; }
@@ -137,10 +125,7 @@ jobs:
           [ "$KEY" != "$TEMPLATE_KEY" ] || [ "$GITHUB_REPOSITORY" = pierridotite/mobile-agent-testers ] || { echo "::error::results_public.pem is still the template's key: run ./setup.sh, which creates your key and commits it"; exit 1; }
       - name: Install project flow
         env:
-          FLOW_URL: ${{ inputs.flow_url }}
-          FLOW_RELEASE: ${{ inputs.flow_release }}
-          FLOW_REPO: ${{ inputs.flow_repo }}
-          PROJECT: ${{ inputs.project }}
+          FLOW: ${{ inputs.flow }}
         run: bash scripts/fetch_flow.sh
       - id: m
         env:
@@ -163,8 +148,8 @@ jobs:
       app_commit: ${{ steps.app_source.outputs.commit || github.sha }}
       apk_sha256: ${{ steps.built.outputs.apk_sha256 }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         id: app_source
         if: inputs.source_repo != ''
         with:
@@ -173,13 +158,13 @@ jobs:
           token: ${{ secrets.SOURCE_REPO_TOKEN || github.token }}   # the secret only for a private app repo
           path: src
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-node@v7
+        with: { node-version: 26 }
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4   # Gradle cache between runs
         with: { cache-read-only: false }
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.npm
           key: npm-android-${{ hashFiles('**/package-lock.json') }}
@@ -207,7 +192,7 @@ jobs:
       - name: Encrypt APK
         env: { ARTIFACT_PASSPHRASE: "${{ secrets.ARTIFACT_PASSPHRASE }}" }
         run: mkdir -p out && openssl enc -aes-256-cbc -pbkdf2 -salt -in app.apk -out out/app.apk.enc -pass env:ARTIFACT_PASSPHRASE
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: app-android, path: out/, retention-days: 3 }
       - name: Restore the workflow's own scripts
         if: always()
@@ -215,7 +200,7 @@ jobs:
       - name: Encrypt build log
         if: always()
         run: bash scripts/encrypt_results.sh build-log-android
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: build-log-android, path: results.enc/, retention-days: 7 }
 
@@ -225,8 +210,8 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         if: inputs.source_repo != ''
         with:
           repository: ${{ inputs.source_repo }}
@@ -234,13 +219,13 @@ jobs:
           token: ${{ secrets.SOURCE_REPO_TOKEN || github.token }}   # the secret only for a private app repo
           path: src
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
-      - uses: actions/setup-java@v4   # Kotlin Multiplatform builds call Gradle from Xcode
+      - uses: actions/setup-node@v7
+        with: { node-version: 26 }
+      - uses: actions/setup-java@v6   # Kotlin Multiplatform builds call Gradle from Xcode
         with: { distribution: temurin, java-version: "17" }
       - name: Latest Xcode
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.npm
@@ -260,7 +245,7 @@ jobs:
       - name: Encrypt .app
         env: { ARTIFACT_PASSPHRASE: "${{ secrets.ARTIFACT_PASSPHRASE }}" }
         run: mkdir -p out && openssl enc -aes-256-cbc -pbkdf2 -salt -in app-ios.tgz -out out/app-ios.tgz.enc -pass env:ARTIFACT_PASSPHRASE
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: app-ios, path: out/, retention-days: 3 }
       - name: Restore the workflow's own scripts
         if: always()
@@ -268,7 +253,7 @@ jobs:
       - name: Encrypt build log
         if: always()
         run: bash scripts/encrypt_results.sh build-log-ios
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: build-log-ios, path: results.enc/, retention-days: 7 }
 
@@ -282,16 +267,13 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.android) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { persist-credentials: false }   # no token in .git/config: the agent reads text the app wrote
       - name: Install project flow
         env:
-          FLOW_URL: ${{ inputs.flow_url }}
-          FLOW_RELEASE: ${{ inputs.flow_release }}
-          FLOW_REPO: ${{ inputs.flow_repo }}
-          PROJECT: ${{ inputs.project }}
+          FLOW: ${{ inputs.flow }}
         run: bash scripts/fetch_flow.sh
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: app-android }
       - name: Decrypt APK
         env: { ARTIFACT_PASSPHRASE: "${{ secrets.ARTIFACT_PASSPHRASE }}" }
@@ -333,15 +315,15 @@ jobs:
       # in a folder several times (replay_traces, scripts/replay_set.py). Both are pinned.
       - name: Explore-Compile-Replay (replay_path, replay_traces)
         if: inputs.replay_path || inputs.replay_traces != ''
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: pierridotite/explore-compile-replay
           ref: f89aa1343119a0b95d95a9342e558b2d6db847ec
           path: .ecr
           persist-credentials: false
       - if: inputs.replay_path || inputs.replay_traces != ''
-        uses: actions/setup-node@v4
-        with: { node-version: 22 }
+        uses: actions/setup-node@v7
+        with: { node-version: 26 }
       - name: Maestro (replay_path, replay_traces)
         if: inputs.replay_path || inputs.replay_traces != ''
         env: { MAESTRO_VERSION: 2.12.1 }
@@ -385,8 +367,8 @@ jobs:
       - name: Emulator + agent
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ (inputs.replay_traces == '' || inputs.repair != '') && secrets.CLAUDE_CODE_OAUTH_TOKEN || '' }}
-          ANTHROPIC_API_KEY: ${{ (inputs.replay_traces == '' || inputs.repair != '') && secrets.ANTHROPIC_API_KEY || '' }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ (inputs.replay_traces == '' || vars.REPAIR != '') && secrets.CLAUDE_CODE_OAUTH_TOKEN || '' }}
+          ANTHROPIC_API_KEY: ${{ (inputs.replay_traces == '' || vars.REPAIR != '') && secrets.ANTHROPIC_API_KEY || '' }}
           PERSONA: ${{ matrix.persona }}
           DEVICE: ${{ matrix.device }}
           FONT_SCALE: ${{ matrix.font_scale }}
@@ -397,17 +379,17 @@ jobs:
           LOCALE: ${{ matrix.locale }}
           GEO: ${{ matrix.geo }}
           APP_ID: ${{ inputs.app_id }}
-          BRIEF: ${{ (inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md') && 'briefs/reproduce.md' || ((inputs.flow_url != '' || inputs.flow_release != '' || inputs.project != '') && inputs.brief == 'AGENT_BRIEF.md') && 'flow.md' || inputs.brief }}
+          BRIEF: ${{ (inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md') && 'briefs/reproduce.md' || (inputs.flow != '' && inputs.brief == 'AGENT_BRIEF.md') && 'flow.md' || inputs.brief }}
           MODEL: ${{ inputs.model }}
           LLM_BASE_URL: ${{ inputs.llm_base_url || (startsWith(inputs.model, 'gemini/') || startsWith(inputs.model, 'deepseek/') || startsWith(inputs.model, 'openrouter/')) && 'http://127.0.0.1:4000' || '' }}
-          LLM_API_KEY: ${{ (inputs.replay_traces == '' || inputs.repair != '') && secrets.LLM_API_KEY || '' }}
+          LLM_API_KEY: ${{ (inputs.replay_traces == '' || vars.REPAIR != '') && secrets.LLM_API_KEY || '' }}
           BLOCK_HOSTS: ${{ inputs.block_hosts }}
           RECORD_VIDEO: ${{ inputs.record_video }}
           REPLAY_PATH: ${{ inputs.replay_path }}
           MAP: ${{ inputs.map }}
           REPLAY_TRACES: ${{ inputs.replay_traces }}
           REPLAY_TIMES: ${{ inputs.replay_times }}
-          REPAIR: ${{ inputs.repair }}
+          REPAIR: ${{ vars.REPAIR }}
           REPLAY_CLOSED_GROUP: ${{ inputs.replay_traces != '' && 'noinet' || '' }}
           REPLAY_PARAMS: ${{ inputs.replay_traces != '' && secrets.REPLAY_PARAMS || '' }}
           APP_SOURCE: ${{ inputs.source_repo || github.repository }}
@@ -426,7 +408,7 @@ jobs:
       # Counts, durations, hashes and step ids only: no text of the app, no typed text
       - name: Replays, public (replay_traces)
         if: always() && inputs.replay_traces != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with: { name: "replays-${{ matrix.persona }}", path: "results/${{ matrix.persona }}/replays.json", if-no-files-found: ignore, retention-days: 90 }
       # The agent can Write (and the app's build code can write) to the workspace, and this step
       # runs a script by name afterwards: put the trusted scripts and the public key back first.
@@ -436,7 +418,7 @@ jobs:
       - name: Encrypt results
         if: always()
         run: bash scripts/encrypt_results.sh "${{ matrix.persona }}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "results-${{ matrix.persona }}", path: results.enc/, retention-days: 14 }
 
@@ -450,16 +432,13 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.ios) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { persist-credentials: false }   # no token in .git/config: the agent reads text the app wrote
       - name: Install project flow
         env:
-          FLOW_URL: ${{ inputs.flow_url }}
-          FLOW_RELEASE: ${{ inputs.flow_release }}
-          FLOW_REPO: ${{ inputs.flow_repo }}
-          PROJECT: ${{ inputs.project }}
+          FLOW: ${{ inputs.flow }}
         run: bash scripts/fetch_flow.sh
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: app-ios }
       - name: Decrypt .app
         env: { ARTIFACT_PASSPHRASE: "${{ secrets.ARTIFACT_PASSPHRASE }}" }
@@ -556,7 +535,7 @@ jobs:
           LOCALE: ${{ matrix.locale }}
           GEO: ${{ matrix.geo }}
           APP_ID: ${{ inputs.app_id }}
-          BRIEF: ${{ (inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md') && 'briefs/reproduce.md' || ((inputs.flow_url != '' || inputs.flow_release != '' || inputs.project != '') && inputs.brief == 'AGENT_BRIEF.md') && 'flow.md' || inputs.brief }}
+          BRIEF: ${{ (inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md') && 'briefs/reproduce.md' || (inputs.flow != '' && inputs.brief == 'AGENT_BRIEF.md') && 'flow.md' || inputs.brief }}
           MODEL: ${{ inputs.model }}
           LLM_BASE_URL: ${{ inputs.llm_base_url || (startsWith(inputs.model, 'gemini/') || startsWith(inputs.model, 'deepseek/') || startsWith(inputs.model, 'openrouter/')) && 'http://127.0.0.1:4000' || '' }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
@@ -572,7 +551,7 @@ jobs:
       - name: Encrypt results
         if: always()
         run: bash scripts/encrypt_results.sh "${{ matrix.persona }}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "results-${{ matrix.persona }}", path: results.enc/, retention-days: 14 }
 
@@ -587,14 +566,11 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.web) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { persist-credentials: false }   # no token in .git/config: the agent reads text the app wrote
       - name: Install project flow
         env:
-          FLOW_URL: ${{ inputs.flow_url }}
-          FLOW_RELEASE: ${{ inputs.flow_release }}
-          FLOW_REPO: ${{ inputs.flow_repo }}
-          PROJECT: ${{ inputs.project }}
+          FLOW: ${{ inputs.flow }}
         run: bash scripts/fetch_flow.sh
       - name: Tools (Playwright with WebKit and Chromium, Claude Code)
         run: |
@@ -635,7 +611,7 @@ jobs:
           LOCALE: ${{ matrix.locale }}
           GEO: ${{ matrix.geo }}
           WEB_URL: ${{ inputs.web_url }}
-          BRIEF: ${{ (inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md') && 'briefs/reproduce.md' || ((inputs.flow_url != '' || inputs.flow_release != '' || inputs.project != '') && inputs.brief == 'AGENT_BRIEF.md') && 'flow.md' || inputs.brief }}
+          BRIEF: ${{ (inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md') && 'briefs/reproduce.md' || (inputs.flow != '' && inputs.brief == 'AGENT_BRIEF.md') && 'flow.md' || inputs.brief }}
           MODEL: ${{ inputs.model }}
           LLM_BASE_URL: ${{ inputs.llm_base_url }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
@@ -651,6 +627,6 @@ jobs:
       - name: Encrypt results
         if: always()
         run: bash scripts/encrypt_results.sh "${{ matrix.persona }}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "results-${{ matrix.persona }}", path: results.enc/, retention-days: 14 }

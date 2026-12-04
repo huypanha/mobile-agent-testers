@@ -17,8 +17,8 @@ jobs:
           - { python: "3.13", os: ubuntu-latest }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "${{ matrix.python }}" }
       - name: Unit tests (accessibility check, persona matrix, personas, summary, encrypted results)
         run: python3 -m unittest discover -s tests -v

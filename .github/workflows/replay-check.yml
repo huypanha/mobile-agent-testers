@@ -19,17 +19,17 @@ jobs:
       MAESTRO_VERSION: 2.12.1
       MAESTRO_CLI_NO_ANALYTICS: 1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Explore-Compile-Replay
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: pierridotite/explore-compile-replay
           ref: f89aa1343119a0b95d95a9342e558b2d6db847ec
           path: .ecr
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-node@v7
+        with: { node-version: 26 }
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
       - name: Build the demo app
