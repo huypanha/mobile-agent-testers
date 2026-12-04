@@ -69,9 +69,9 @@ on:
         description: "Bug to reproduce instead of exploring: an issue (owner/repo#123 or its URL) or the steps as text. Agents follow it: read it first"
         default: ""
       model:
-        description: "Select AI Model (default: gemini/gemini-4-hydrogen)"
+        description: "Select AI Model"
         type: choice
-        default: "gemini/gemini-4-hydrogen"
+        default: "deepseek/deepseek-flash"
         options:
           - gemini/gemini-4-hydrogen
           - gemini/gemini-4-neon
