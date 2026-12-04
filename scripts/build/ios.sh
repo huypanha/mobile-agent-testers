@@ -7,7 +7,12 @@
 set -uo pipefail
 ROOT=${GITHUB_WORKSPACE:-$PWD}; mkdir -p "$ROOT/results"; LOG="$ROOT/results/build-ios.log"
 cd "$1" || exit 1
-FW=$2; [ "$FW" = auto ] && FW=$(bash "$ROOT/scripts/build/detect.sh")
+FW=$2
+if [ -n "${BUILD_COMMAND:-}" ]; then
+  FW=custom
+elif [ "$FW" = auto ]; then
+  FW=$(bash "$ROOT/scripts/build/detect.sh")
+fi
 echo "Framework: $FW"
 q() { "$@" >>"$LOG" 2>&1; }
 fail() { echo "::error::iOS build failed ($FW): see the encrypted build log"; exit 1; }
@@ -34,7 +39,17 @@ print(base if base in sc else sc[0])" "$c")}
 . "$ROOT/scripts/build/args.sh"; BUILD_ARGV=()
 if [ -n "${BUILD_COMMAND:-}" ]; then
   [ -n "${BUILD_ARGS:-}${BUILD_ARGS_SECRET:-}" ] && echo "::warning::build_args is ignored with a custom ios_build command"
-  FW=custom; q bash -c "$BUILD_COMMAND" || fail; OUT=${ARTIFACT:?ARTIFACT (path of the .app) is required with BUILD_COMMAND}
+  # macOS unzip returns 1 for warnings after it has already extracted an .ipa or .app zip.
+  if ! q bash -c "$BUILD_COMMAND"; then
+    if [ -n "${ARTIFACT:-}" ] && [ -d "$ARTIFACT" ]; then
+      echo "Custom iOS command returned non-zero; $ARTIFACT is present, continuing"
+    else
+      echo "::error::iOS build failed (custom): see the encrypted build log"
+      tail -n 30 "$LOG" >&2 || true
+      exit 1
+    fi
+  fi
+  OUT=${ARTIFACT:?ARTIFACT (path of the .app) is required with BUILD_COMMAND}
 else build_args || exit 1; case "$FW" in
   flutter)
     . "$ROOT/scripts/build/flutter_sdk.sh"; flutter_sdk || fail
@@ -65,4 +80,13 @@ else build_args || exit 1; case "$FW" in
   *) echo "::error::Unknown framework $FW"; exit 1 ;;
 esac; fi
 [ -n "${OUT:-}" ] && [ -d "$OUT" ] || { echo "::error::No Simulator .app found after the $FW build"; exit 1; }
+# platform 7 is IOSSIMULATOR. An .ipa is platform 2 (a real iPhone) and SpringBoard
+# denies the launch with FBSOpenApplicationServiceErrorDomain.
+exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$OUT/Info.plist" 2>/dev/null || true)
+bin="$OUT/$exe"
+platform=$(otool -l "$bin" 2>/dev/null | awk '/LC_BUILD_VERSION/{p=1; next} p && /platform/{print $2; exit}')
+if [ "$platform" != 7 ] && ! otool -l "$bin" 2>/dev/null | grep -q LC_VERSION_MIN_IPHONESIMULATOR; then
+  echo "::error::$(basename "$OUT") is an iPhone device build. The tester runs an iOS Simulator and can only open a Simulator .app from 'flutter build ios --simulator'. An .ipa made for a device or the App Store cannot launch."
+  exit 1
+fi
 tar czf "$ROOT/app-ios.tgz" -C "$(dirname "$OUT")" "$(basename "$OUT")"; echo "Simulator app ready ($FW)"
