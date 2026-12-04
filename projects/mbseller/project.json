@@ -1,0 +1,13 @@
+{
+  "id": "mbseller",
+  "name": "MB SELLER",
+  "app_id": "com.mbseller.tonairedigital",
+  "languages": ["en", "km"],
+  "android_personas": "sophea,panha",
+  "ios_personas": "phearak,len",
+  "test_account": {
+    "username": "admincheck",
+    "password": "Admin@123",
+    "connections": ["MB", "BC"]
+  }
+}

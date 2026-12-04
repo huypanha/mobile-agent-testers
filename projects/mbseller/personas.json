@@ -1,0 +1,65 @@
+[
+  {
+    "id": "sophea",
+    "platform": "android",
+    "profile": "Shop owner, 42, Phnom Penh, reads Khmer, sells from the counter and has little patience for English-only labels.",
+    "goal": "Sign in as admincheck, then switch to the other connection with the database icon and sign in again. Record one simple cash sale on the second connection.",
+    "locale": "km-KH",
+    "geo": [11.5564, 104.9282],
+    "device": {"name": "Pixel 7, Android 14", "profile": "pixel_7", "android_api": 34, "font_scale": 1.15, "theme": "light"}
+  },
+  {
+    "id": "panha",
+    "platform": "android",
+    "profile": "Shop assistant, 21, skips every explanation, taps fast, dark mode everywhere.",
+    "goal": "Open Sale as fast as possible and skip every optional step.",
+    "locale": "en-US",
+    "geo": [11.5564, 104.9282],
+    "device": {"name": "Pixel 7, Android 14", "profile": "pixel_7", "android_api": 34, "font_scale": 1.0, "theme": "dark"}
+  },
+  {
+    "id": "longe",
+    "platform": "android",
+    "profile": "Store cashier, 68, low patience with jargon, uses large text.",
+    "goal": "Sign in as admincheck on the connection already showing, then read the sale screen at large text.",
+    "locale": "en-GB",
+    "geo": [11.5564, 104.9282],
+    "device": {"name": "Small phone, Android 11", "profile": "Nexus 5", "android_api": 30, "font_scale": 1.3, "theme": "light"}
+  },
+  {
+    "id": "vibol",
+    "platform": "android",
+    "profile": "Warehouse clerk, 35, Phnom Penh, reads Khmer, often on a weak connection.",
+    "goal": "Open Inventories and one invoice. Leave the app in the middle and come back.",
+    "locale": "km-KH",
+    "geo": [11.5564, 104.9282],
+    "device": {"name": "Pixel 4, Android 11", "profile": "pixel_4", "android_api": 30, "font_scale": 1.0, "theme": "dark", "network": "flaky"}
+  },
+  {
+    "id": "phearak",
+    "platform": "ios",
+    "profile": "Market seller, 29, Phnom Penh, reads Khmer on a small iPhone and switches between Khmer and English.",
+    "goal": "Sign in as admincheck, switch the language between Khmer and English, and open an invoice.",
+    "locale": "km-KH",
+    "geo": [11.5564, 104.9282],
+    "device": {"simulator": "iPhone SE (3rd generation)", "ios": 18, "text_size": "large", "theme": "light"}
+  },
+  {
+    "id": "phanna",
+    "platform": "ios",
+    "profile": "Designer, 34, notices every misaligned pixel on a small phone.",
+    "goal": "Judge whether the dashboard and the sale screen fit this phone.",
+    "locale": "en-US",
+    "geo": [11.5564, 104.9282],
+    "device": {"simulator": "iPhone SE (3rd generation)", "ios": 18, "text_size": "large", "theme": "light"}
+  },
+  {
+    "id": "len",
+    "platform": "ios",
+    "profile": "Accountant, 45, uses an iPad with a large accessibility text size and checks every amount.",
+    "goal": "Open Sale on the large text size and check that prices and buttons stay on screen.",
+    "locale": "en-US",
+    "geo": [11.5564, 104.9282],
+    "device": {"simulator": "iPad Air 11-inch (M2)", "ios": 18, "text_size": "accessibility-extra-large", "theme": "dark"}
+  }
+]

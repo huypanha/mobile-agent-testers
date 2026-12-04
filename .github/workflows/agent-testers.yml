@@ -51,8 +51,20 @@ on:
         description: Branch, tag or full SHA of the app repo (empty = default branch)
         default: ""
       brief:
-        description: Agent brief file
+        description: Agent brief file. A project flow replaces this with flow.md unless you set another file.
         default: AGENT_BRIEF.md
+      project:
+        description: Folder under projects/ (flow.md + personas.json). Example mbseller. Empty keeps the built-in personas.
+        default: ""
+      flow_url:
+        description: https link to a zip of an app's agent-test folder (flow.md + personas.json). Wins over project.
+        default: ""
+      flow_release:
+        description: Release tag in this repo whose asset agent-test.zip is the project flow. Wins over project.
+        default: ""
+      flow_repo:
+        description: owner/name for flow_release. Empty means this repo.
+        default: ""
       bug_report:
         description: "Bug to reproduce instead of exploring: an issue (owner/repo#123 or its URL) or the steps as text. Agents follow it: read it first"
         default: ""
@@ -123,6 +135,13 @@ jobs:
           TEMPLATE_KEY=3852fd09efc2d4fca26e8154e0595b241b82b850ddcc78bbee2961b03fb3a551
           KEY=$(sha256sum results_public.pem | cut -d' ' -f1)
           [ "$KEY" != "$TEMPLATE_KEY" ] || [ "$GITHUB_REPOSITORY" = pierridotite/mobile-agent-testers ] || { echo "::error::results_public.pem is still the template's key: run ./setup.sh, which creates your key and commits it"; exit 1; }
+      - name: Install project flow
+        env:
+          FLOW_URL: ${{ inputs.flow_url }}
+          FLOW_RELEASE: ${{ inputs.flow_release }}
+          FLOW_REPO: ${{ inputs.flow_repo }}
+          PROJECT: ${{ inputs.project }}
+        run: bash scripts/fetch_flow.sh
       - id: m
         env:
           A: ${{ inputs.android_personas }}
@@ -265,6 +284,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }   # no token in .git/config: the agent reads text the app wrote
+      - name: Install project flow
+        env:
+          FLOW_URL: ${{ inputs.flow_url }}
+          FLOW_RELEASE: ${{ inputs.flow_release }}
+          FLOW_REPO: ${{ inputs.flow_repo }}
+          PROJECT: ${{ inputs.project }}
+        run: bash scripts/fetch_flow.sh
       - uses: actions/download-artifact@v4
         with: { name: app-android }
       - name: Decrypt APK
@@ -371,7 +397,7 @@ jobs:
           LOCALE: ${{ matrix.locale }}
           GEO: ${{ matrix.geo }}
           APP_ID: ${{ inputs.app_id }}
-          BRIEF: ${{ inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md' && 'briefs/reproduce.md' || inputs.brief }}
+          BRIEF: ${{ (inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md') && 'briefs/reproduce.md' || ((inputs.flow_url != '' || inputs.flow_release != '' || inputs.project != '') && inputs.brief == 'AGENT_BRIEF.md') && 'flow.md' || inputs.brief }}
           MODEL: ${{ inputs.model }}
           LLM_BASE_URL: ${{ inputs.llm_base_url || (startsWith(inputs.model, 'gemini/') || startsWith(inputs.model, 'deepseek/') || startsWith(inputs.model, 'openrouter/')) && 'http://127.0.0.1:4000' || '' }}
           LLM_API_KEY: ${{ (inputs.replay_traces == '' || inputs.repair != '') && secrets.LLM_API_KEY || '' }}
@@ -426,6 +452,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }   # no token in .git/config: the agent reads text the app wrote
+      - name: Install project flow
+        env:
+          FLOW_URL: ${{ inputs.flow_url }}
+          FLOW_RELEASE: ${{ inputs.flow_release }}
+          FLOW_REPO: ${{ inputs.flow_repo }}
+          PROJECT: ${{ inputs.project }}
+        run: bash scripts/fetch_flow.sh
       - uses: actions/download-artifact@v4
         with: { name: app-ios }
       - name: Decrypt .app
@@ -523,7 +556,7 @@ jobs:
           LOCALE: ${{ matrix.locale }}
           GEO: ${{ matrix.geo }}
           APP_ID: ${{ inputs.app_id }}
-          BRIEF: ${{ inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md' && 'briefs/reproduce.md' || inputs.brief }}
+          BRIEF: ${{ (inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md') && 'briefs/reproduce.md' || ((inputs.flow_url != '' || inputs.flow_release != '' || inputs.project != '') && inputs.brief == 'AGENT_BRIEF.md') && 'flow.md' || inputs.brief }}
           MODEL: ${{ inputs.model }}
           LLM_BASE_URL: ${{ inputs.llm_base_url || (startsWith(inputs.model, 'gemini/') || startsWith(inputs.model, 'deepseek/') || startsWith(inputs.model, 'openrouter/')) && 'http://127.0.0.1:4000' || '' }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
@@ -556,6 +589,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }   # no token in .git/config: the agent reads text the app wrote
+      - name: Install project flow
+        env:
+          FLOW_URL: ${{ inputs.flow_url }}
+          FLOW_RELEASE: ${{ inputs.flow_release }}
+          FLOW_REPO: ${{ inputs.flow_repo }}
+          PROJECT: ${{ inputs.project }}
+        run: bash scripts/fetch_flow.sh
       - name: Tools (Playwright with WebKit and Chromium, Claude Code)
         run: |
           python3 -m pip install -q playwright==1.58.0 pillow
@@ -595,7 +635,7 @@ jobs:
           LOCALE: ${{ matrix.locale }}
           GEO: ${{ matrix.geo }}
           WEB_URL: ${{ inputs.web_url }}
-          BRIEF: ${{ inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md' && 'briefs/reproduce.md' || inputs.brief }}
+          BRIEF: ${{ (inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md') && 'briefs/reproduce.md' || ((inputs.flow_url != '' || inputs.flow_release != '' || inputs.project != '') && inputs.brief == 'AGENT_BRIEF.md') && 'flow.md' || inputs.brief }}
           MODEL: ${{ inputs.model }}
           LLM_BASE_URL: ${{ inputs.llm_base_url }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
